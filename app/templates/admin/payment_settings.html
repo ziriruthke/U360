@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Payment Methods – Utility360{% endblock %}
+{% block page_title %}Payment Methods{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Payment Methods</div>
+    <div class="page-subtitle">Enable or disable payment channels for tenants</div>
+  </div>
+</div>
+
+{% if payment_methods %}
+<div class="settings-stack">
+  {% for method in payment_methods %}
+  <div class="card">
+    <form method="POST" action="{{ url_for('admin.payment_settings') }}">
+    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <input type="hidden" name="method_id" value="{{ method._id }}">
+      <div class="flex justify-between items-center mb-16">
+        <div>
+          <div class="fw-bold" >{{ method.get('method_name','') }}</div>
+          <div class="text-muted fs-sm">{{ method.get('method_type','').upper() }}</div>
+        </div>
+        <select name="is_enabled" class="form-select" >
+          <option value="true" {% if method.get('is_enabled') %}selected{% endif %}>Enabled</option>
+          <option value="false" {% if not method.get('is_enabled') %}selected{% endif %}>Disabled</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Prompt Message</label>
+        <input type="text" name="prompt_message" class="form-control"
+               value="{{ method.get('prompt_message','') }}" placeholder="Instructions shown to tenant">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Detailed Instructions</label>
+        <textarea name="instructions" class="form-control">{{ method.get('instructions','') }}</textarea>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">
+        <i class="fa-solid fa-save"></i> Save
+      </button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state card">
+  <i class="fa-solid fa-credit-card"></i>
+  <p>No payment methods configured.</p>
+</div>
+{% endif %}
+{% endblock %}

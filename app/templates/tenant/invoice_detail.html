@@ -1,0 +1,481 @@
+{% extends "base.html" %}
+{% block title %}Invoice {{ invoice.get('invoice_number','') }} – Utility360{% endblock %}
+{% block page_title %}Invoice Detail{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">{{ invoice.get('invoice_number','—') }}</div>
+    <div class="page-subtitle">
+      {% set st = invoice.get('status','') %}
+      <span class="badge {% if st == 'paid' %}badge-success{% elif st == 'partial' %}badge-partial{% elif st == 'overdue' %}badge-danger{% else %}badge-warning{% endif %}">
+        {{ st.title() }}
+      </span>
+    </div>
+  </div>
+  <div class="flex gap-8">
+    <a href="{{ url_for('tenant.download_invoice', invoice_id=invoice._id) }}" class="btn btn-outline">
+      <i class="fa-solid fa-file-pdf"></i> Download PDF
+    </a>
+    <a href="{{ url_for('tenant.invoices') }}" class="btn btn-muted">
+      <i class="fa-solid fa-arrow-left"></i> Back
+    </a>
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- Left: Invoice Info + Payment History -->
+  <div>
+    <div class="card mb-24">
+      <div class="card-title mb-16">Invoice Details</div>
+      <dl class="detail-list">
+        <dt>Invoice Number</dt>
+        <dd><code>{{ invoice.get('invoice_number','—') }}</code></dd>
+        <dt>Type</dt>
+        <dd>
+          {% if invoice.get('invoice_type') == 'rent' %}
+            <span class="badge badge-purple">Rent</span>
+          {% elif invoice.get('utility_type') %}
+            {% set ut = invoice.get('utility_type','') %}
+            <span class="badge {% if ut == 'electricity' %}badge-warning{% elif ut == 'water' %}badge-info{% elif ut == 'gas' %}badge-danger{% else %}badge-info{% endif %}">
+              {{ ut.title() }}
+            </span>
+          {% else %}
+            <span class="badge badge-info">Utility</span>
+          {% endif %}
+        </dd>
+        <dt>Invoice Date</dt>
+        <dd>{% if invoice.get('invoice_date') %}{{ invoice.invoice_date.strftime('%d %B %Y') }}{% else %}—{% endif %}</dd>
+        <dt>Due Date</dt>
+        <dd>{% if invoice.get('due_date') %}{{ invoice.due_date.strftime('%d %B %Y') }}{% else %}—{% endif %}</dd>
+        <dt>Total Amount</dt>
+        <dd class="value-xl">KES {{ '{:,.2f}'.format(invoice.get('total_amount',0)) }}</dd>
+        <dt>Balance Due</dt>
+        <dd class="value-xl {% if invoice.get('balance',0) > 0 %}text-danger{% else %}text-success{% endif %}">
+          KES {{ '{:,.2f}'.format(invoice.get('balance',0)) }}
+        </dd>
+        {% if invoice.get('credit_applied',0) > 0 %}
+        <dt>Credit Applied</dt>
+        <dd class="text-success">–KES {{ '{:,.2f}'.format(invoice.credit_applied) }}</dd>
+        {% endif %}
+        {% if invoice.get('line_items') %}
+        <dt>
+          Breakdown
+          {% if invoice.get('reading_count', 0) > 1 %}
+          <span class="badge badge-info" style="font-size:.72rem; vertical-align:middle;">
+            {{ invoice.reading_count }} meter readings included
+          </span>
+          {% endif %}
+        </dt>
+        <dd>
+          <table class="line-items-table">
+            {% for item in invoice.line_items %}
+            <tr>
+              <td>
+                {{ item.get('description','') }}
+                {% if item.get('consumption') %}
+                <small class="text-muted">
+                  — {{ item.consumption }} units × KES {{ '{:,.2f}'.format(item.get('rate',0)) }}
+                </small>
+                {% endif %}
+              </td>
+              <td class="amount">KES {{ '{:,.2f}'.format(item.get('amount',0)) }}</td>
+            </tr>
+            {% endfor %}
+            {% if invoice.line_items|length > 1 %}
+            <tr style="border-top:2px solid var(--border); font-weight:700;">
+              <td>Total</td>
+              <td class="amount">KES {{ '{:,.2f}'.format(invoice.get('subtotal',0)) }}</td>
+            </tr>
+            {% endif %}
+          </table>
+        </dd>
+        {% endif %}
+      </dl>
+    </div>
+
+    <!-- Payment History -->
+    <div class="card">
+      <div class="card-title mb-16">Payment History</div>
+      {% if payments %}
+      {% for p in payments %}
+      <div class="payment-row">
+        <div class="flex justify-between">
+          <div>
+            <div class="fw-medium">{{ p.get('payment_method_name', p.get('payment_method','—')) }}</div>
+            <div class="text-muted fs-sm">{% if p.get('created_at') %}{{ p.created_at.strftime('%d %b %Y, %H:%M') }}{% endif %}</div>
+            {% if p.get('mpesa_receipt_number') %}
+            <div class="text-muted fs-sm">Receipt: {{ p.mpesa_receipt_number }}</div>
+            {% endif %}
+          </div>
+          <div class="text-right">
+            <div class="fw-bold">KES {{ '{:,.2f}'.format(p.get('amount',0)) }}</div>
+            {% set pst = p.get('status','') %}
+            <span class="badge {% if pst == 'verified' %}badge-success{% elif pst == 'failed' %}badge-danger{% else %}badge-warning{% endif %}">
+              {{ pst.title() }}
+            </span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="text-muted fs-sm">No payments recorded yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right: Payment Form -->
+  {% if invoice.get('status') != 'paid' and payment_methods %}
+  <div class="card" id="paymentCard">
+    <div class="card-title mb-16">Make a Payment</div>
+
+    <!-- Result / status alert (hidden by default) -->
+    <div id="paymentResult" class="alert mb-16" style="display:none"></div>
+
+    <!-- Step 1: Select method -->
+    <div class="form-group" id="methodStep">
+      <label class="form-label">Select Payment Method</label>
+      <div id="methodList">
+        {% for method in payment_methods %}
+        <div class="payment-method-tab" data-method="{{ method.get('method_type','') }}"
+             onclick="selectPaymentMethod('{{ method.get('method_type','') }}')">
+          <div class="fw-medium">{{ method.get('method_name','') }}</div>
+          {% if method.get('prompt_message') %}
+          <div class="text-muted fs-sm">{{ method.prompt_message }}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <input type="hidden" id="payment_method_input" value="">
+
+    <!-- Amount (always visible once method chosen) -->
+    <div id="amountSection" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Amount (KES)</label>
+        <input type="number" id="pay_amount" class="form-control"
+               value="{{ invoice.get('balance',0) }}" step="0.01" min="1" required>
+        <small class="text-muted">Balance due: KES {{ '{:,.2f}'.format(invoice.get('balance',0)) }} · You can overpay to build credit</small>
+      </div>
+    </div>
+    <div id="fields-mpesa" class="method-fields" style="display:none">
+      <div class="card" style="border:1px solid #28a745;background:#f0fff4;padding:16px;margin-bottom:12px;">
+        <div class="fw-medium text-success mb-8"><i class="fa-solid fa-mobile-screen-button"></i> M-Pesa STK Push</div>
+        <div class="alert" style="background:#d1ecf1;border:1px solid #bee5eb;color:#0c5460;padding:10px;border-radius:6px;font-size:.85rem;margin-bottom:12px;">
+          <i class="fa-solid fa-info-circle"></i> Enter your phone number and click <strong>Request Payment</strong>. You'll receive a prompt on your phone — enter your M-Pesa PIN to complete.
+        </div>
+        <div class="form-group">
+          <label class="form-label">M-Pesa Phone Number</label>
+          <input type="tel" id="mpesa_phone" class="form-control" placeholder="254712345678"
+                 pattern="254[0-9]{9}">
+          <small class="text-muted">Format: 254XXXXXXXXX</small>
+        </div>
+        <button type="button" id="stkBtn" class="btn btn-success" onclick="initiateSTK()">
+          <i class="fa-solid fa-bolt"></i> Request M-Pesa Payment
+        </button>
+        <div id="stkStatus" class="text-muted fs-sm mt-8"></div>
+        <!-- Fallback: screenshot upload after STK is initiated -->
+        <div id="mpesaFallback" style="display:none;margin-top:14px;border-top:1px solid #c3e6cb;padding-top:14px;">
+          <small class="text-muted"><strong>Optional:</strong> Upload M-Pesa confirmation screenshot</small>
+          <input type="file" id="mpesa_file" class="form-control mt-4" accept=".jpg,.jpeg,.png,.pdf">
+        </div>
+      </div>
+    </div>
+
+    <!-- Bank Transfer -->
+    <div id="fields-bank_transfer" class="method-fields" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Bank Name</label>
+        <input type="text" id="bank_name" name="bank_name" class="form-control" placeholder="e.g. KCB Bank">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Reference Number</label>
+        <input type="text" id="bank_ref" name="bank_reference" class="form-control" placeholder="Bank transfer reference">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Transfer Date</label>
+        <input type="date" id="bank_date" name="bank_transfer_date" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Bank Receipt / Slip</label>
+        <input type="file" id="bank_file" class="form-control" accept="image/*,.pdf">
+      </div>
+    </div>
+
+    <!-- Cheque -->
+    <div id="fields-cheque" class="method-fields" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Cheque Number</label>
+        <input type="text" id="cheque_num" name="cheque_number" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Bank</label>
+        <input type="text" id="cheque_bank" name="cheque_bank" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Cheque Date</label>
+        <input type="date" id="cheque_date" name="cheque_date" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Cheque Image / Scan</label>
+        <input type="file" id="cheque_file" class="form-control" accept="image/*,.pdf">
+      </div>
+    </div>
+
+    <!-- Cash -->
+    <div id="fields-cash" class="method-fields" style="display:none">
+      <div class="alert" style="background:#fff3cd;border:1px solid #ffc107;color:#856404;padding:10px;border-radius:6px;font-size:.85rem;margin-bottom:12px;">
+        <i class="fa-solid fa-triangle-exclamation"></i> Ensure you receive an official receipt from the property office.
+      </div>
+      <div class="form-group">
+        <label class="form-label">Receipt Number</label>
+        <input type="text" id="cash_receipt" name="cash_receipt_number" class="form-control" placeholder="RCT-001234">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payment Date</label>
+        <input type="date" id="cash_date" name="cash_payment_date" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Receipt Photo <span class="text-muted">(optional)</span></label>
+        <input type="file" id="cash_file" class="form-control" accept="image/*,.pdf">
+      </div>
+    </div>
+
+    <!-- Notes + Submit (non-mpesa) -->
+    <div id="submitSection" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Notes <span class="text-muted">(optional)</span></label>
+        <textarea id="pay_notes" class="form-control" rows="2" placeholder="Any additional notes…"></textarea>
+      </div>
+      <button type="button" class="btn btn-primary btn-block" id="submitBtn" onclick="submitPayment('{{ invoice._id }}')">
+        <i class="fa-solid fa-paper-plane"></i> Submit Payment
+      </button>
+    </div>
+  </div>
+
+  {% elif invoice.get('status') == 'paid' %}
+  <div class="card">
+    <div class="empty-state">
+      <i class="fa-solid fa-circle-check" style="color:var(--success);font-size:3rem;margin-bottom:12px;"></i>
+      <p class="paid-label">Invoice Fully Paid</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const INVOICE_ID = '{{ invoice._id }}';
+const INVOICE_BALANCE = {{ invoice.get('balance', 0) }};
+let currentMethod = '';
+let currentCheckoutId = null;
+let stkPollInterval = null;
+
+// Read CSRF token from the <meta> tag set by base.html
+function getCsrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  return meta ? meta.getAttribute('content') : '';
+}
+
+/* ── Method selection ── */
+function selectPaymentMethod(method) {
+  currentMethod = method;
+  document.getElementById('payment_method_input').value = method;
+
+  // Highlight selected tab
+  document.querySelectorAll('.payment-method-tab').forEach(el => {
+    el.classList.toggle('selected', el.dataset.method === method);
+  });
+
+  // Hide all method fields, then show the right one
+  document.querySelectorAll('.method-fields').forEach(el => el.style.display = 'none');
+  const fields = document.getElementById('fields-' + method);
+  if (fields) fields.style.display = '';
+
+  // Show amount section for all methods
+  document.getElementById('amountSection').style.display = '';
+
+  // Show submit for non-mpesa
+  document.getElementById('submitSection').style.display = method && method !== 'mpesa' ? '' : 'none';
+
+  clearResult();
+}
+
+/* ── STK Push ── */
+async function initiateSTK() {
+  const phone  = document.getElementById('mpesa_phone').value.trim();
+  const amount = parseFloat(document.getElementById('pay_amount').value || INVOICE_BALANCE);
+
+  if (!phone) { showResult('Enter your M-Pesa phone number.', false); return; }
+  if (!amount || amount <= 0) { showResult('Enter a valid amount.', false); return; }
+
+  // Normalise phone
+  let p = phone.replace(/\D/g, '');
+  if (p.startsWith('0')) p = '254' + p.slice(1);
+  if (p.startsWith('+')) p = p.slice(1);
+
+  const btn = document.getElementById('stkBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sending…';
+  setSTKStatus('Sending payment request…', 'info');
+
+  try {
+    const resp = await fetch('/api/mpesa/stk-push', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken(),
+      },
+      body: JSON.stringify({ invoice_id: INVOICE_ID, phone_number: p, amount: amount }),
+    });
+    const data = await resp.json();
+
+    if (data.success) {
+      currentCheckoutId = data.checkout_request_id;
+      if (data.simulated) {
+        setSTKStatus('✅ Payment submitted — waiting for admin approval.', 'success');
+        btn.innerHTML = '<i class="fa-solid fa-clock"></i> Awaiting approval…';
+        btn.disabled = true;
+      } else {
+        setSTKStatus('✅ Payment prompt sent! Enter your M-Pesa PIN on your phone.', 'success');
+        btn.innerHTML = '<i class="fa-solid fa-clock"></i> Waiting for payment…';
+      }
+      document.getElementById('mpesaFallback').style.display = '';
+      startPolling(currentCheckoutId);
+    } else {
+      setSTKStatus('❌ ' + (data.error || 'Failed to send payment request.'), 'danger');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-bolt"></i> Request M-Pesa Payment';
+    }
+  } catch (e) {
+    setSTKStatus('❌ Network error. Please try again.', 'danger');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-bolt"></i> Request M-Pesa Payment';
+  }
+}
+
+function setSTKStatus(msg, type) {
+  const el = document.getElementById('stkStatus');
+  el.textContent = msg;
+  el.className = 'fs-sm mt-8 ' + (type === 'success' ? 'text-success' : type === 'danger' ? 'text-danger' : 'text-muted');
+}
+
+/* ── Poll for STK result ── */
+function startPolling(checkoutId) {
+  if (stkPollInterval) clearInterval(stkPollInterval);
+  let attempts = 0;
+
+  stkPollInterval = setInterval(async () => {
+    attempts++;
+    if (attempts > 24) {  // ~2 min max
+      clearInterval(stkPollInterval);
+      setSTKStatus('⏱ Your payment has been submitted and is awaiting admin approval.', 'warning');
+      resetSTKBtn();
+      return;
+    }
+
+    try {
+      const resp = await fetch(`/tenant/invoice/${INVOICE_ID}`);
+      if (resp.ok) {
+        const text = await resp.text();
+        if (text.includes('badge-success') || text.includes('badge-partial')) {
+          clearInterval(stkPollInterval);
+          showResult('🎉 Payment received and confirmed! Refreshing…', true);
+          setTimeout(() => location.reload(), 1500);
+        }
+        // If still pending (awaiting approval), keep polling silently — message already shown
+      }
+    } catch {}
+  }, 5000);
+}
+
+function resetSTKBtn() {
+  const btn = document.getElementById('stkBtn');
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-bolt"></i> Request M-Pesa Payment';
+  }
+}
+
+/* ── Non-M-Pesa submit ── */
+async function submitPayment(invoiceId) {
+  const method = document.getElementById('payment_method_input').value;
+  if (!method) { showResult('Please select a payment method.', false); return; }
+
+  const amount = parseFloat(document.getElementById('pay_amount').value);
+  if (!amount || amount <= 0) { showResult('Enter a valid amount.', false); return; }
+
+  const fd = new FormData();
+  fd.append('payment_method', method);
+  fd.append('amount', amount);
+  fd.append('payment_notes', (document.getElementById('pay_notes') || {}).value || '');
+
+  const fieldMap = {
+    bank_transfer: [['bank_name','bank_name'],['bank_ref','bank_reference'],['bank_date','bank_transfer_date'],['bank_file','receipt_file']],
+    cheque:        [['cheque_num','cheque_number'],['cheque_bank','cheque_bank'],['cheque_date','cheque_date'],['cheque_file','receipt_file']],
+    cash:          [['cash_receipt','cash_receipt_number'],['cash_date','cash_payment_date'],['cash_file','receipt_file']],
+  };
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting…';
+
+  (fieldMap[method] || []).forEach(([id, name]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (el.type === 'file' && el.files[0]) fd.append(name, el.files[0]);
+    else if (el.value) fd.append(name, el.value);
+  });
+
+  try {
+    const resp = await fetch(`/tenant/invoice/${invoiceId}/pay`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCsrfToken() },
+      body: fd,
+    });
+    const data = await resp.json();
+    showResult(data.message || (data.success ? 'Payment submitted!' : 'Error submitting payment.'), data.success);
+    if (data.success) setTimeout(() => location.reload(), 2000);
+  } catch {
+    showResult('Network error. Please try again.', false);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Payment';
+}
+
+function showResult(msg, success) {
+  const el = document.getElementById('paymentResult');
+  el.style.display = '';
+  el.className = 'alert mb-16 ' + (success ? 'alert-success' : 'alert-danger');
+  el.textContent = msg;
+  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function clearResult() {
+  const el = document.getElementById('paymentResult');
+  el.style.display = 'none';
+  el.textContent = '';
+}
+</script>
+
+<style>
+.payment-method-tab {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.payment-method-tab:hover { border-color: var(--primary); background: #f5f8ff; }
+.payment-method-tab.selected { border-color: var(--primary); background: #eef2ff; }
+.line-items-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.line-items-table td { padding: 4px 0; }
+.line-items-table td.amount { text-align: right; font-weight: 600; }
+.payment-row { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.payment-row:last-child { border-bottom: none; }
+</style>
+{% endblock %}

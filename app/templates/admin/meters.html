@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Meters – Utility360{% endblock %}
+{% block page_title %}Meters{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Meters</div>
+    <div class="page-subtitle">{{ meters|length }} meter{{ 's' if meters|length != 1 else '' }} total</div>
+  </div>
+</div>
+
+<div class="search-bar">
+  <input type="text" class="form-control" id="meterSearch" placeholder="Search meters…"
+         oninput="filterTable('meterSearch','metersTable')">
+</div>
+
+{% if meters %}
+<div class="table-wrapper">
+  <table id="metersTable">
+    <thead>
+      <tr><th>Meter #</th><th>Type</th><th>Property</th><th>Unit</th><th>Tenant</th><th>Last Reading</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for m in meters %}
+      {% set mtype = m.get('meter_type','') %}
+      <tr>
+        <td><code>{{ m.get('meter_number','—') }}</code></td>
+        <td>
+          <span class="badge {% if mtype == 'electricity' %}badge-warning{% elif mtype == 'water' %}badge-info{% else %}badge-muted{% endif %}">
+            <i class="fa-solid {% if mtype == 'electricity' %}fa-bolt{% elif mtype == 'water' %}fa-droplet{% else %}fa-fire{% endif %}"></i>
+            {{ mtype.title() }}
+          </span>
+        </td>
+        <td>{{ m.get('property_name','—') }}</td>
+        <td>{{ m.get('unit_number','—') }}</td>
+        <td>{{ m.get('tenant_name','Vacant') }}</td>
+        <td>{{ m.get('last_reading',0) }}</td>
+        <td>
+          <span class="badge {% if m.get('is_assigned') %}badge-success{% else %}badge-muted{% endif %}">
+            {{ 'Assigned' if m.get('is_assigned') else 'Vacant' }}
+          </span>
+        </td>
+        <td>
+          <form method="POST" action="{{ url_for('admin.reset_meter', meter_id=m._id) }}">
+            {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+            <input type="hidden" name="reason" value="Manual reset by admin">
+            <button type="submit" class="btn btn-muted btn-sm"
+                    data-confirm="Reset meter {{ m.get('meter_number','') }}? Last reading will be set to 0.">
+              <i class="fa-solid fa-rotate-left"></i> Reset
+            </button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state card">
+  <i class="fa-solid fa-gauge"></i>
+  <p>No meters found. Add a property to auto-create meters.</p>
+</div>
+{% endif %}
+{% endblock %}

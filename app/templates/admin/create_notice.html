@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}New Notice – Utility360{% endblock %}
+{% block page_title %}New Notice{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Create Notice</div>
+    <div class="page-subtitle">Send a notification to your tenants</div>
+  </div>
+  <a href="{{ url_for('admin.notices') }}" class="btn btn-muted">
+    <i class="fa-solid fa-arrow-left"></i> Back
+  </a>
+</div>
+
+<form method="POST" action="{{ url_for('admin.create_notice') }}">
+    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+  <div class="grid-2" >
+    <div>
+      <div class="card mb-16">
+        <div class="card-title mb-16">Notice Content</div>
+        <div class="form-group">
+          <label class="form-label">Title</label>
+          <input type="text" name="title" class="form-control"
+                 placeholder="e.g. Water Outage Notice" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Message</label>
+          <textarea name="message" class="form-control" rows="5"
+                    placeholder="Write your notice here…" required></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Priority</label>
+            <select name="priority" class="form-select">
+              <option value="low">Low</option>
+              <option value="normal" selected>Normal</option>
+              <option value="high">High</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Send Email</label>
+            <select name="send_email" class="form-select">
+              <option value="false">In-app only</option>
+              <option value="true">In-app + Email</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title mb-16">Recipients</div>
+      <div class="form-group">
+        <label class="form-label">Send To</label>
+        <select name="recipient_type" class="form-select" id="recipientType"
+                onchange="toggleRecipientFields()">
+          <option value="all">All Tenants</option>
+          <option value="property">By Property</option>
+          <option value="selected">Selected Tenants</option>
+        </select>
+      </div>
+
+      <div id="propertyField" >
+        <div class="form-group">
+          <label class="form-label">Property</label>
+          <select name="property_id" class="form-select">
+            <option value="">Select property</option>
+            {% for p in properties %}
+            <option value="{{ p._id }}">{{ p.get('property_name','') }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div id="tenantSelectField" >
+        <label class="form-label">Select Tenants</label>
+        <div class="tenant-select-scroll">
+          {% for t in tenants %}
+          <label class="check-group" class="tenant-check-item">
+            <input type="checkbox" name="tenant_ids" value="{{ t._id }}" class="tenant-check">
+            <div>
+              <div class="fw-medium fs-sm">{{ t.get('full_name','') }}</div>
+              <div class="meta">{{ t.get('property_name','') }} · {{ t.get('unit_number','') }}</div>
+            </div>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex justify-between mt-16">
+    <span></span>
+    <button type="submit" class="btn btn-primary">
+      <i class="fa-solid fa-paper-plane"></i> Send Notice
+    </button>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleRecipientFields() {
+  const val = document.getElementById('recipientType').value;
+  document.getElementById('propertyField').style.display    = val === 'property' ? '' : 'none';
+  document.getElementById('tenantSelectField').style.display = val === 'selected' ? '' : 'none';
+}
+</script>
+{% endblock %}

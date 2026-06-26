@@ -1,0 +1,11 @@
+flask>=3.0
+pymongo>=4.6
+flask-mail>=0.10
+flask-wtf>=1.2        # CSRF protection
+python-dotenv>=1.0
+werkzeug>=3.0
+itsdangerous>=2.1
+bson>=0.5
+requests>=2.31
+reportlab>=4.0
+python-magic>=0.4.27  # MIME-type validation for file uploads (requires libmagic)

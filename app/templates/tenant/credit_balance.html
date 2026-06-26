@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Credit Balance – Utility360{% endblock %}
+{% block page_title %}Credit Balance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Credit Balance</div>
+    <div class="page-subtitle">Overpayments automatically applied to future invoices</div>
+  </div>
+</div>
+
+<div class="grid-2" >
+  <div class="card">
+    <div class="text-muted fs-sm">Current Credit Balance</div>
+    <div class="credit-balance-amount">
+      KES {{ '{:,.2f}'.format(credit_balance) }}
+    </div>
+    <div class="text-muted fs-sm">
+      This amount will automatically be applied to your next invoice.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title mb-16">Credit History</div>
+    {% if credit_history %}
+    {% for h in credit_history %}
+    <div class="credit-row">
+      <div>
+        <div class="fw-medium">
+          {% if h.get('type') == 'added' %}
+            <span class="text-success"><i class="fa-solid fa-plus"></i> Credit Added</span>
+          {% else %}
+            <span class="text-muted"><i class="fa-solid fa-minus"></i> Credit Applied</span>
+          {% endif %}
+        </div>
+        <div class="text-muted fs-sm">
+          {{ h.get('invoice','') }}
+          {% if h.get('date') %} · {{ h.date.strftime('%d %b %Y') }}{% endif %}
+        </div>
+      </div>
+      <div class="fw-bold {% if h.get('type') == 'added' %}text-success{% else %}text-muted{% endif %}">
+        {% if h.get('type') == 'added' %}+{% else %}–{% endif %}
+        KES {{ '{:,.2f}'.format(h.get('amount',0)) }}
+      </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty-state" >
+      <i class="fa-solid fa-wallet"></i>
+      <p>No credit history yet.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

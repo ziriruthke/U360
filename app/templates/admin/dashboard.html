@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – Utility360{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Dashboard</div>
+    <div class="page-subtitle">Welcome back, {{ session.get('full_name', '') }}</div>
+  </div>
+  <div class="flex gap-8">
+    <form method="POST" action="{{ url_for('admin.generate_invoices') }}">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <input type="hidden" name="invoice_type" value="both">
+      <button type="submit" class="btn btn-primary"
+              data-confirm="Generate invoices for all tenants this month?">
+        <i class="fa-solid fa-file-invoice"></i> Generate Invoices
+      </button>
+    </form>
+    <form method="POST" action="{{ url_for('admin.send_payment_reminders') }}">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <button type="submit" class="btn btn-outline"
+              data-confirm="Send payment reminders to all tenants with outstanding balances?">
+        <i class="fa-solid fa-bell"></i> Send Reminders
+      </button>
+    </form>
+    <a href="{{ url_for('admin.view_payment_reminders') }}" class="btn btn-muted">
+      <i class="fa-solid fa-clock-rotate-left"></i> Reminders Log
+    </a>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-icon purple"><i class="fa-solid fa-building"></i></div>
+    <div class="stat-label">Properties</div>
+    <div class="stat-value">{{ stats.properties }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon blue"><i class="fa-solid fa-users"></i></div>
+    <div class="stat-label">Active Tenants</div>
+    <div class="stat-value">{{ stats.tenants }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon green"><i class="fa-solid fa-gauge"></i></div>
+    <div class="stat-label">Active Meters</div>
+    <div class="stat-value">{{ stats.meters }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon orange"><i class="fa-solid fa-file-invoice"></i></div>
+    <div class="stat-label">Pending Invoices</div>
+    <div class="stat-value">{{ stats.pending_invoices }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+    <div class="stat-label">Total Revenue</div>
+    <div class="stat-value stat-value--sm">KES {{ '{:,.0f}'.format(stats.total_revenue) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon purple"><i class="fa-solid fa-calendar"></i></div>
+    <div class="stat-label">This Month</div>
+    <div class="stat-value stat-value--sm">KES {{ '{:,.0f}'.format(stats.monthly_revenue) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    <div class="stat-label">Outstanding</div>
+    <div class="stat-value stat-value--sm">KES {{ '{:,.0f}'.format(stats.outstanding_balance) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon orange"><i class="fa-solid fa-clock"></i></div>
+    <div class="stat-label">Pending Payments</div>
+    <div class="stat-value">{{ stats.pending_payments }}</div>
+  </div>
+</div>
+
+<!-- Occupancy & Collection -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title mb-16">Unit Occupancy</div>
+    <div class="flex gap-16">
+      <div>
+        <div class="fs-sm text-muted">Total Units</div>
+        <div class="stat-value">{{ stats.total_units }}</div>
+      </div>
+      <div>
+        <div class="fs-sm text-muted">Occupied</div>
+        <div class="stat-value text-purple">{{ stats.occupied_units }}</div>
+      </div>
+      <div>
+        <div class="fs-sm text-muted">Vacant</div>
+        <div class="stat-value" class="text-vacant">{{ stats.vacant_units }}</div>
+      </div>
+    </div>
+    <div class="mt-16">
+      <div class="fs-sm text-muted mb-4">Occupancy Rate — {{ stats.occupancy_rate|round(1) }}%</div>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" style="width:{{ stats.occupancy_rate|round(0)|int }}%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title mb-16">Collection Rate</div>
+    <div class="stat-value text-purple">{{ stats.collection_rate|round(1) }}%</div>
+    <div class="fs-sm text-muted mb-16">of invoiced amounts collected</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" style="width:{{ stats.collection_rate|round(0)|int }}%;"></div>
+    </div>
+    <div class="flex justify-between mt-8">
+      <span class="fs-sm text-muted">Outstanding: KES {{ '{:,.0f}'.format(stats.outstanding_balance) }}</span>
+      <a href="{{ url_for('admin.invoices_followup') }}" class="fs-sm text-purple">View follow-up →</a>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Readings -->
+<div class="card">
+  <div class="card-header-row">
+    <div class="card-title">Recent Meter Readings</div>
+    <a href="{{ url_for('admin.readings') }}" class="btn btn-muted btn-sm">View All</a>
+  </div>
+  {% if readings %}
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Meter #</th>
+          <th>Tenant</th>
+          <th>Type</th>
+          <th>Previous</th>
+          <th>Current</th>
+          <th>Usage</th>
+          <th>Invoice</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in readings %}
+        {% set mtype   = r.get('meter_type','') %}
+        {% set istatus = r.get('invoice_status','unbilled') %}
+        <tr>
+          <td><code>{{ r.get('meter_number','—') }}</code></td>
+          <td>{{ r.get('tenant_name','—') }}</td>
+          <td>
+            <span class="badge {% if mtype == 'electricity' %}badge-warning{% elif mtype == 'water' %}badge-info{% elif mtype == 'gas' %}badge-danger{% else %}badge-muted{% endif %}">
+              {{ mtype.title() }}
+            </span>
+          </td>
+          <td>{{ r.get('previous_reading',0) }}</td>
+          <td>{{ r.get('current_reading',0) }}</td>
+          <td><strong>{{ r.get('consumption',0) }} units</strong></td>
+          <td>
+            {% if r.get('invoice_number') and r.get('invoice_doc_id') %}
+            <a href="{{ url_for('admin.invoice_detail', invoice_id=r.invoice_doc_id) }}"
+               style="font-size:.82rem; font-family:monospace;">
+              {{ r.invoice_number }}
+            </a>
+            {% elif r.get('invoice_number') %}
+            <code style="font-size:.82rem;">{{ r.invoice_number }}</code>
+            {% else %}
+            <span class="badge badge-muted" style="font-size:.72rem;">Unbilled</span>
+            {% endif %}
+          </td>
+          <td class="text-muted">
+            {% if r.get('reading_date') %}{{ r.reading_date.strftime('%d %b %Y') }}{% else %}—{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i class="fa-solid fa-chart-line"></i>
+    <p>No readings recorded yet.</p>
+    <a href="{{ url_for('admin.readings') }}" class="btn btn-primary btn-sm mt-8">Add Reading</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

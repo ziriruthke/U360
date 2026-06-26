@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Payment Reminders – Utility360{% endblock %}
+{% block page_title %}Payment Reminders{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Payment Reminders Log</div>
+    <div class="page-subtitle">{{ reminders|length }} reminder{{ 's' if reminders|length != 1 else '' }} sent</div>
+  </div>
+  <a href="{{ url_for('admin.invoices') }}" class="btn btn-muted">
+    <i class="fa-solid fa-arrow-left"></i> Back to Invoices
+  </a>
+</div>
+
+{% if reminders %}
+<div class="table-wrapper">
+  <table>
+    <thead>
+      <tr>
+        <th>Invoice #</th>
+        <th>Tenant</th>
+        <th>Type</th>
+        <th>Sent At</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in reminders %}
+      <tr>
+        <td><span class="mono">{{ r.invoice_number }}</span></td>
+        <td>{{ r.tenant_name }}</td>
+        <td>
+          {% if r.reminder_type == 'overdue' %}
+            <span class="badge badge-danger">Overdue</span>
+          {% else %}
+            <span class="badge badge-warning">Upcoming</span>
+          {% endif %}
+        </td>
+        <td>{{ r.sent_at.strftime('%b %d, %Y %H:%M') if r.sent_at else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state">
+  <i class="fa-solid fa-bell-slash fa-3x mb-3 text-muted"></i>
+  <p class="text-muted">No payment reminders have been sent yet.</p>
+  <a href="{{ url_for('admin.invoices') }}" class="btn btn-primary">Go to Invoices</a>
+</div>
+{% endif %}
+{% endblock %}

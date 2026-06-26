@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Invoice {{ invoice.get('invoice_number','') }} – Utility360{% endblock %}
+{% block page_title %}Invoice Detail{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">{{ invoice.get('invoice_number','—') }}</div>
+    <div class="page-subtitle">
+      {% set st = invoice.get('status','') %}
+      <span class="badge {% if st == 'paid' %}badge-success{% elif st == 'partial' %}badge-partial{% elif st == 'overdue' %}badge-danger{% else %}badge-warning{% endif %}">
+        {{ st.title() }}
+      </span>
+    </div>
+  </div>
+  <div class="flex gap-8">
+    <a href="{{ url_for('admin.export_invoice_pdf', invoice_id=invoice._id) }}" class="btn btn-outline">
+      <i class="fa-solid fa-file-pdf"></i> Export PDF
+    </a>
+    <a href="{{ url_for('admin.invoices') }}" class="btn btn-muted">
+      <i class="fa-solid fa-arrow-left"></i> Back
+    </a>
+  </div>
+</div>
+
+<div class="grid-2 align-start">
+  <div>
+    <div class="card mb-24">
+      <div class="card-title mb-16">Invoice Details</div>
+      <dl class="detail-list">
+        <dt>Invoice #</dt>
+        <dd><code>{{ invoice.get('invoice_number','—') }}</code></dd>
+        <dt>Type</dt>
+        <dd>
+          {% if invoice.get('invoice_type') == 'rent' %}
+            <span class="badge badge-purple">Rent</span>
+          {% elif invoice.get('utility_type') %}
+            {% set ut = invoice.get('utility_type','') %}
+            <span class="badge {% if ut == 'electricity' %}badge-warning{% elif ut == 'water' %}badge-info{% elif ut == 'gas' %}badge-danger{% else %}badge-info{% endif %}">
+              {{ ut.title() }}
+            </span>
+          {% else %}
+            <span class="badge badge-info">Utility</span>
+          {% endif %}
+        </dd>
+        <dt>Invoice Date</dt>
+        <dd>{% if invoice.get('invoice_date') %}{{ invoice.invoice_date.strftime('%d %B %Y') }}{% else %}—{% endif %}</dd>
+        <dt>Due Date</dt>
+        <dd>
+          {% if invoice.get('due_date') %}
+            {{ invoice.due_date.strftime('%d %B %Y') }}
+            {% if invoice.get('status') != 'paid' %}
+              {% set days = (invoice.due_date - now).days %}
+              {% if days < 0 %}<span class="badge badge-danger ml-8">{{ days|abs }}d overdue</span>
+              {% elif days <= 3 %}<span class="badge badge-warning ml-8">{{ days }}d left</span>{% endif %}
+            {% endif %}
+          {% else %}—{% endif %}
+        </dd>
+        <dt>Total Amount</dt>
+        <dd class="value-xl">KES {{ '{:,.2f}'.format(invoice.get('total_amount',0)) }}</dd>
+        <dt>Balance Due</dt>
+        <dd class="value-xl {% if invoice.get('balance',0) > 0 %}text-danger{% else %}text-success{% endif %}">
+          KES {{ '{:,.2f}'.format(invoice.get('balance',0)) }}
+        </dd>
+        {% if invoice.get('line_items') %}
+        <dt>
+          Line Items
+          {% if invoice.get('reading_count', 0) > 1 %}
+          <span class="badge badge-info" style="font-size:.72rem; vertical-align:middle;">
+            {{ invoice.reading_count }} readings accumulated
+          </span>
+          {% endif %}
+        </dt>
+        <dd>
+          <table class="line-items-table">
+            {% for item in invoice.line_items %}
+            <tr>
+              <td>
+                {{ item.get('description','') }}
+                {% if item.get('consumption') %}
+                <small class="text-muted">
+                  — {{ item.consumption }} units × KES {{ '{:,.2f}'.format(item.get('rate',0)) }}
+                </small>
+                {% endif %}
+              </td>
+              <td class="amount">KES {{ '{:,.2f}'.format(item.get('amount',0)) }}</td>
+            </tr>
+            {% endfor %}
+            {% if invoice.line_items|length > 1 %}
+            <tr style="border-top:2px solid var(--border); font-weight:700;">
+              <td>Total</td>
+              <td class="amount">KES {{ '{:,.2f}'.format(invoice.get('subtotal',0)) }}</td>
+            </tr>
+            {% endif %}
+          </table>
+        </dd>
+        {% endif %}
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="card-title mb-16">Tenant</div>
+      {% if tenant %}
+      <dl class="detail-list">
+        <dt>Name</dt><dd>{{ tenant.get('full_name','—') }}</dd>
+        <dt>Email</dt><dd>{{ tenant.get('email','—') }}</dd>
+        <dt>Phone</dt><dd>{{ tenant.get('phone','—') }}</dd>
+        <dt>Unit</dt><dd>{{ tenant.get('unit_number','—') }}</dd>
+        {% if property %}
+        <dt>Property</dt><dd>{{ property.get('property_name','—') }}</dd>
+        {% endif %}
+      </dl>
+      {% else %}
+      <p class="text-muted">Tenant details unavailable.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title mb-16">Payment History</div>
+    {% if payments %}
+      {% for p in payments %}
+      <div class="payment-row">
+        <div class="payment-row-meta">
+          <span class="fw-medium">{{ p.get('payment_method_name', p.get('payment_method','—')) }}</span>
+          <span class="fs-sm text-muted">
+            {% if p.get('created_at') %}{{ p.created_at.strftime('%d %b %Y, %H:%M') }}{% endif %}
+          </span>
+          {% if p.get('payment_notes') %}
+          <span class="fs-sm text-muted">{{ p.payment_notes }}</span>
+          {% endif %}
+        </div>
+        <div class="text-right">
+          <div class="fw-bold">KES {{ '{:,.2f}'.format(p.get('amount',0)) }}</div>
+          {% set pst = p.get('status','') %}
+          <span class="badge {% if pst == 'verified' %}badge-success{% elif pst == 'rejected' %}badge-danger{% else %}badge-warning{% endif %}">
+            {{ pst.title() }}
+          </span>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+    <div class="empty-state">
+      <i class="fa-solid fa-credit-card"></i>
+      <p>No payments recorded yet.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

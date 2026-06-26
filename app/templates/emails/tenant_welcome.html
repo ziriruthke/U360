@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; background-color: #f5f7fa; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 20px auto; background-color: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.1); }
+        .header { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; padding: 30px; text-align: center; }
+        .header h1 { margin: 0; font-size: 28px; }
+        .header p { margin: 8px 0 0; opacity: .9; }
+        .content { padding: 30px; }
+        .credentials-box { background: #f0ebff; border-left: 4px solid #667eea; padding: 20px; margin: 20px 0; border-radius: 4px; font-size: 15px; }
+        .credentials-box .label { color: #764ba2; font-weight: bold; display: inline-block; width: 90px; }
+        .credentials-box .value { font-family: monospace; background: #fff; padding: 2px 8px; border-radius: 4px; border: 1px solid #ddd; }
+        .warning { background: #fff8e1; border-left: 4px solid #ffc107; padding: 14px 18px; margin: 20px 0; border-radius: 4px; font-size: 14px; color: #555; }
+        .button { display: inline-block; padding: 13px 32px; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff !important; text-decoration: none; border-radius: 6px; margin: 20px 0; font-weight: bold; }
+        .step { display: flex; align-items: flex-start; margin: 12px 0; }
+        .step-num { background: #667eea; color: #fff; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; flex-shrink: 0; margin-right: 12px; margin-top: 2px; }
+        .footer { background: #f8f9fa; padding: 20px; text-align: center; font-size: 12px; color: #666; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>⚡ Utility360</h1>
+        <p>Your tenant account is ready</p>
+    </div>
+
+    <div class="content">
+        <h2>Hi {{ full_name }}, welcome! 🏠</h2>
+
+        <p>Your landlord has set up a Utility360 tenant account for you. Use the credentials below to log in and view your invoices, meter readings, and payment history.</p>
+
+        <div class="credentials-box">
+            <strong>Your login details:</strong><br><br>
+            <span class="label">Email:</span> <span class="value">{{ email }}</span><br><br>
+            <span class="label">Password:</span> <span class="value">{{ password }}</span>
+        </div>
+
+        <div class="warning">
+            🔒 <strong>Important:</strong> Please change your password after your first login. Go to <em>Profile → Change Password</em>.
+        </div>
+
+        <h3 style="margin-top: 24px;">Getting started</h3>
+        <div class="step"><div class="step-num">1</div><div>Log in using the credentials above.</div></div>
+        <div class="step"><div class="step-num">2</div><div>Visit <strong>My Invoices</strong> to see your current balance and outstanding payments.</div></div>
+        <div class="step"><div class="step-num">3</div><div>Pay via M-Pesa, bank transfer, or cash directly from the invoice page.</div></div>
+
+        <center>
+            <a href="{{ login_url }}" class="button">Log In to Utility360</a>
+        </center>
+
+        <p style="margin-top: 24px; font-size: 14px; color: #666;">
+            If you did not expect this email or think it was sent in error, please contact your property manager.
+        </p>
+    </div>
+
+    <div class="footer">
+        <p>This is an automated message from Utility360. Please do not reply to this email.</p>
+        <p>© {{ now.strftime('%Y') }} Utility360. All rights reserved.</p>
+    </div>
+</div>
+</body>
+</html>

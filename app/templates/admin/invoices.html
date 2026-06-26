@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Invoices – Utility360{% endblock %}
+{% block page_title %}Invoices{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Invoices</div>
+    <div class="page-subtitle">{{ invoices|length }} invoice{{ 's' if invoices|length != 1 else '' }} total</div>
+  </div>
+  <div class="flex gap-8 flex-wrap">
+    <a href="{{ url_for('admin.selective_invoices') }}" class="btn btn-outline">
+      <i class="fa-solid fa-list-check"></i> Selective Generate
+    </a>
+    <form method="POST" action="{{ url_for('admin.generate_invoices') }}">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <input type="hidden" name="invoice_type" value="both">
+      <button type="submit" class="btn btn-primary" data-confirm="Generate invoices for all tenants this month?">
+        <i class="fa-solid fa-file-invoice"></i> Generate All
+      </button>
+    </form>
+    <form method="POST" action="{{ url_for('admin.send_payment_reminders') }}">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <button type="submit" class="btn btn-muted" data-confirm="Send reminders to all tenants with outstanding balances?">
+        <i class="fa-solid fa-bell"></i> Send Reminders
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="search-bar">
+  <input type="text" class="form-control" id="invSearch" placeholder="Search invoices…"
+         oninput="filterTable('invSearch','invoicesTable')">
+  <a href="{{ url_for('admin.invoices_followup') }}" class="btn btn-muted btn-sm">
+    <i class="fa-solid fa-flag"></i> Follow-up List
+  </a>
+</div>
+
+{% if invoices %}
+<div class="table-wrapper">
+  <table id="invoicesTable">
+    <thead>
+      <tr><th>Invoice #</th><th>Tenant</th><th>Type</th><th>Amount (KES)</th><th>Balance (KES)</th><th>Due Date</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for inv in invoices %}
+      {% set st = inv.get('status','') %}
+      <tr>
+        <td><code>{{ inv.get('invoice_number','—') }}</code></td>
+        <td>{{ inv.get('tenant_name','—') }}</td>
+        <td>
+          {% if inv.get('invoice_type') == 'rent' %}
+            <span class="badge badge-purple">Rent</span>
+          {% elif inv.get('utility_type') %}
+            {% set ut = inv.get('utility_type','') %}
+            <span class="badge {% if ut == 'electricity' %}badge-warning{% elif ut == 'water' %}badge-info{% elif ut == 'gas' %}badge-danger{% else %}badge-info{% endif %}">
+              {{ ut.title() }}
+            </span>
+          {% else %}
+            <span class="badge badge-info">Utility</span>
+          {% endif %}
+        </td>
+        <td>{{ '{:,.2f}'.format(inv.get('total_amount',0)) }}</td>
+        <td class="{% if inv.get('balance',0) > 0 %}text-danger fw-bold{% endif %}">
+          {{ '{:,.2f}'.format(inv.get('balance',0)) }}
+        </td>
+        <td class="text-muted">
+          {% if inv.get('due_date') %}
+            {% set days_left = (inv.due_date - now).days %}
+            {{ inv.due_date.strftime('%d %b %Y') }}
+            {% if days_left < 0 and st != 'paid' %}
+              <span class="badge badge-danger ml-8">{{ days_left|abs }}d overdue</span>
+            {% elif days_left <= 3 and st != 'paid' %}
+              <span class="badge badge-warning ml-8">{{ days_left }}d left</span>
+            {% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          <span class="badge {% if st == 'paid' %}badge-success{% elif st == 'partial' %}badge-partial{% elif st == 'overdue' %}badge-danger{% else %}badge-warning{% endif %}">
+            {{ st.title() }}
+          </span>
+        </td>
+        <td>
+          <a href="{{ url_for('admin.invoice_detail', invoice_id=inv._id) }}" class="btn btn-muted btn-sm">
+            <i class="fa-solid fa-eye"></i>
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state card">
+  <i class="fa-solid fa-file-invoice"></i>
+  <p>No invoices generated yet.</p>
+</div>
+{% endif %}
+{% endblock %}

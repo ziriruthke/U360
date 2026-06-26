@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Follow-up – Utility360{% endblock %}
+{% block page_title %}Invoices Follow-up{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Follow-up List</div>
+    <div class="page-subtitle">{{ invoices|length }} invoice{{ 's' if invoices|length != 1 else '' }} marked for follow-up</div>
+  </div>
+  <a href="{{ url_for('admin.invoices') }}" class="btn btn-muted">
+    <i class="fa-solid fa-arrow-left"></i> Back to Invoices
+  </a>
+</div>
+
+{% if invoices %}
+<div class="table-wrapper">
+  <table>
+    <thead>
+      <tr>
+        <th>Invoice #</th>
+        <th>Tenant</th>
+        <th>Phone</th>
+        <th>Email</th>
+        <th>Balance (KES)</th>
+        <th>Due Date</th>
+        <th>Status</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for inv in invoices %}
+      {% set st = inv.get('status','') %}
+      <tr>
+        <td><code>{{ inv.get('invoice_number','—') }}</code></td>
+        <td><strong>{{ inv.get('tenant_name','—') }}</strong></td>
+        <td>{{ inv.get('tenant_phone','—') }}</td>
+        <td class="text-muted">{{ inv.get('tenant_email','—') }}</td>
+        <td class="text-danger fw-bold">{{ '{:,.2f}'.format(inv.get('balance',0)) }}</td>
+        <td class="text-muted">
+          {% if inv.get('due_date') %}
+            {{ inv.due_date.strftime('%d %b %Y') }}
+            {% set days = (inv.due_date - now).days %}
+            {% if days < 0 %}<span class="badge badge-danger">{{ days|abs }}d overdue</span>{% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          <span class="badge {% if st == 'paid' %}badge-success{% elif st == 'partial' %}badge-partial{% elif st == 'overdue' %}badge-danger{% else %}badge-warning{% endif %}">
+            {{ st.title() }}
+          </span>
+        </td>
+        <td>
+          <a href="{{ url_for('admin.invoice_detail', invoice_id=inv._id) }}" class="btn btn-muted btn-sm">
+            <i class="fa-solid fa-eye"></i>
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state card">
+  <i class="fa-solid fa-flag"></i>
+  <p>No invoices marked for follow-up.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Notices – Utility360{% endblock %}
+{% block page_title %}Notices{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Notices</div>
+    <div class="page-subtitle">{{ notices|length }} notice{{ 's' if notices|length != 1 else '' }} sent</div>
+  </div>
+  <a href="{{ url_for('admin.create_notice') }}" class="btn btn-primary">
+    <i class="fa-solid fa-plus"></i> New Notice
+  </a>
+</div>
+
+{% if notices %}
+{% for n in notices %}
+{% set priority = n.get('priority','normal') %}
+<div class="notice-card {{ priority }}">
+  <div class="flex justify-between items-center">
+    <div>
+      <div class="fw-bold" >{{ n.get('title','—') }}</div>
+      <div class="text-muted fs-sm mt-4">
+        <span class="badge {% if priority == 'urgent' %}badge-danger{% elif priority == 'high' %}badge-partial{% elif priority == 'normal' %}badge-purple{% else %}badge-muted{% endif %}">
+          {{ priority.title() }}
+        </span>
+        &nbsp;·&nbsp;
+        {{ n.get('recipient_type','').title() }} recipients
+        &nbsp;·&nbsp;
+        {{ n.get('recipient_count', 0) }} tenant{{ 's' if n.get('recipient_count',0) != 1 else '' }}
+        &nbsp;·&nbsp;
+        {% if n.get('send_email') %}<i class="fa-solid fa-envelope"></i> Email sent{% endif %}
+        &nbsp;·&nbsp;
+        {% if n.get('created_at') %}{{ n.created_at.strftime('%d %b %Y, %H:%M') }}{% endif %}
+      </div>
+    </div>
+    <form method="POST" action="{{ url_for('admin.delete_notice', notice_id=n._id) }}">
+    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <button type="submit" class="btn btn-muted btn-sm"
+              data-confirm="Delete this notice?">
+        <i class="fa-solid fa-trash"></i>
+      </button>
+    </form>
+  </div>
+  <p class="notice-message">{{ n.get('message','') }}</p>
+</div>
+{% endfor %}
+{% else %}
+<div class="empty-state card">
+  <i class="fa-solid fa-bell"></i>
+  <p>No notices sent yet.</p>
+  <a href="{{ url_for('admin.create_notice') }}" class="btn btn-primary btn-sm mt-8">Send First Notice</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Utility360{% endblock %}</title>
+  {% if csrf_token is defined %}
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% endif %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+{% if session.get('user_id') %}
+
+<!-- Sidebar  -->
+<aside class="sidebar" id="sidebar">
+  <a class="sidebar-brand" href="{{ url_for('auth.index') }}">
+    <div class="sidebar-brand-icon"><i class="fa-solid fa-bolt"></i></div>
+    <span class="sidebar-brand-name">Utility<span>360</span></span>
+  </a>
+
+  <nav class="sidebar-nav">
+    {% if session.get('role') == 'admin' %}
+
+      <div class="sidebar-section">Overview</div>
+      <a href="{{ url_for('admin.dashboard') }}"
+         class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">
+        <i class="fa-solid fa-gauge-high"></i> Dashboard
+      </a>
+
+      <div class="sidebar-section">Management</div>
+      <a href="{{ url_for('admin.properties') }}"
+         class="nav-link {% if request.endpoint == 'admin.properties' %}active{% endif %}">
+        <i class="fa-solid fa-building"></i> Properties
+      </a>
+      <a href="{{ url_for('admin.tenants') }}"
+         class="nav-link {% if request.endpoint == 'admin.tenants' %}active{% endif %}">
+        <i class="fa-solid fa-users"></i> Tenants
+      </a>
+      <a href="{{ url_for('admin.meters') }}"
+         class="nav-link {% if request.endpoint == 'admin.meters' %}active{% endif %}">
+        <i class="fa-solid fa-gauge"></i> Meters
+      </a>
+      <a href="{{ url_for('admin.readings') }}"
+         class="nav-link {% if request.endpoint == 'admin.readings' %}active{% endif %}">
+        <i class="fa-solid fa-chart-line"></i> Readings
+      </a>
+      <a href="{{ url_for('admin.rates') }}"
+         class="nav-link {% if request.endpoint == 'admin.rates' %}active{% endif %}">
+        <i class="fa-solid fa-tag"></i> Rates
+      </a>
+
+      <div class="sidebar-section">Billing</div>
+      <a href="{{ url_for('admin.invoices') }}"
+         class="nav-link {% if request.endpoint in ['admin.invoices','admin.selective_invoices'] %}active{% endif %}">
+        <i class="fa-solid fa-file-invoice"></i> Invoices
+      </a>
+      <a href="{{ url_for('admin.payments') }}"
+         class="nav-link {% if request.endpoint == 'admin.payments' %}active{% endif %}">
+        <i class="fa-solid fa-credit-card"></i> Payments
+      </a>
+      <a href="{{ url_for('admin.notices') }}"
+         class="nav-link {% if request.endpoint in ['admin.notices','admin.create_notice'] %}active{% endif %}">
+        <i class="fa-solid fa-bell"></i> Notices
+      </a>
+
+      <div class="sidebar-section">Settings</div>
+      <a href="{{ url_for('admin.payment_settings') }}"
+         class="nav-link {% if request.endpoint == 'admin.payment_settings' %}active{% endif %}">
+        <i class="fa-solid fa-sliders"></i> Payment Methods
+      </a>
+      <a href="{{ url_for('admin.configure_payment_deadline') }}"
+         class="nav-link {% if request.endpoint == 'admin.configure_payment_deadline' %}active{% endif %}">
+        <i class="fa-solid fa-clock"></i> Deadlines
+      </a>
+      <a href="{{ url_for('admin.profile') }}"
+         class="nav-link {% if request.endpoint == 'admin.profile' %}active{% endif %}">
+        <i class="fa-solid fa-user-circle"></i> Profile
+      </a>
+
+    {% else %}
+
+      <div class="sidebar-section">Overview</div>
+      <a href="{{ url_for('tenant.dashboard') }}"
+         class="nav-link {% if request.endpoint == 'tenant.dashboard' %}active{% endif %}">
+        <i class="fa-solid fa-gauge-high"></i> Dashboard
+      </a>
+
+      <div class="sidebar-section">Billing</div>
+      <a href="{{ url_for('tenant.invoices') }}"
+         class="nav-link {% if request.endpoint == 'tenant.invoices' %}active{% endif %}">
+        <i class="fa-solid fa-file-invoice"></i> Invoices
+      </a>
+      <a href="{{ url_for('tenant.payments') }}"
+         class="nav-link {% if request.endpoint == 'tenant.payments' %}active{% endif %}">
+        <i class="fa-solid fa-credit-card"></i> Payments
+      </a>
+      <a href="{{ url_for('tenant.credit_balance') }}"
+         class="nav-link {% if request.endpoint == 'tenant.credit_balance' %}active{% endif %}">
+        <i class="fa-solid fa-wallet"></i> Credit Balance
+      </a>
+
+      <div class="sidebar-section">Utilities</div>
+      <a href="{{ url_for('tenant.meters') }}"
+         class="nav-link {% if request.endpoint == 'tenant.meters' %}active{% endif %}">
+        <i class="fa-solid fa-gauge"></i> My Meters
+      </a>
+      <a href="{{ url_for('tenant.notices') }}"
+         class="nav-link {% if request.endpoint == 'tenant.notices' %}active{% endif %}">
+        <i class="fa-solid fa-bell"></i> Notices
+      </a>
+
+      <div class="sidebar-section">Account</div>
+      <a href="{{ url_for('tenant.profile') }}"
+         class="nav-link {% if request.endpoint == 'tenant.profile' %}active{% endif %}">
+        <i class="fa-solid fa-user-circle"></i> Profile
+      </a>
+
+    {% endif %}
+  </nav>
+
+  <div class="sidebar-footer">
+    Logged in as <strong>{{ session.get('role', '').title() }}</strong>
+  </div>
+</aside>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- Topbar -->
+<header class="topbar">
+  <div class="flex items-center gap-8">
+    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle menu">
+      <i class="fa-solid fa-bars"></i>
+    </button>
+    <span class="topbar-title">{% block page_title %}{% endblock %}</span>
+  </div>
+  <div class="topbar-right">
+    <div class="user-chip">
+      <div class="user-avatar">{{ session.get('full_name', 'U')[0].upper() }}</div>
+      <span>{{ session.get('full_name', '') }}</span>
+    </div>
+    <a href="{{ url_for('auth.logout') }}" class="btn btn-muted btn-sm">
+      <i class="fa-solid fa-right-from-bracket"></i> Logout
+    </a>
+  </div>
+</header>
+
+{% endif %}
+
+<!-- Flash messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flash-container">
+    {% for category, message in messages %}
+    <div class="alert alert-{{ 'danger' if category == 'error' else category }}">
+      <i class="fa-solid fa-{% if category == 'success' %}check-circle{% elif category in ('danger','error') %}times-circle{% elif category == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %}"></i>
+      <span>{{ message }}</span>
+      <button class="close-btn" type="button" aria-label="Close">
+        <i class="fa-solid fa-times"></i>
+      </button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}
+
+<!-- Page content  -->
+{% if session.get('user_id') %}
+<div class="main-content">
+  <div class="main-inner">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+{% else %}
+  {% block full_content %}{% endblock %}
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script>
+/* ── Password Show / Hide ────────────────────────────────── */
+function pwToggle(btn) {
+  var wrap  = btn.closest('.pw-wrap');
+  var input = wrap ? wrap.querySelector('input') : null;
+  if (!input) return;
+  if (input.type === 'password') {
+    input.type  = 'text';
+    btn.textContent = 'Hide';
+  } else {
+    input.type  = 'password';
+    btn.textContent = 'Show';
+  }
+}
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

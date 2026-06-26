@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Email Settings – Utility360{% endblock %}
+{% block page_title %}Email Settings{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Email Settings</div>
+    <div class="page-subtitle">Configure SMTP so the app can send invoices, reminders and notices</div>
+  </div>
+</div>
+
+<div class="grid-2">
+
+  <!-- ── SMTP Config ── -->
+  <div>
+    <div class="card mb-24">
+      <div class="card-title mb-16"><i class="fa-solid fa-server"></i> SMTP Configuration</div>
+      <form method="POST" action="{{ url_for('admin.email_settings') }}">
+        {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+        <input type="hidden" name="action" value="save">
+
+        <div class="form-group">
+          <label class="form-label">SMTP Server</label>
+          <input type="text" name="mail_server" class="form-control"
+                 value="{{ cfg.get('mail_server','') }}">
+          <div class="form-hint">
+            Gmail: <code>smtp.gmail.com</code> &nbsp;·&nbsp;
+            Outlook: <code>smtp.office365.com</code> &nbsp;·&nbsp;
+            SendGrid: <code>smtp.sendgrid.net</code>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Port</label>
+            <input type="number" name="mail_port" class="form-control"
+                   value="{{ cfg.get('mail_port', 587) }}" min="1" max="65535">
+            <div class="form-hint">STARTTLS → 587 &nbsp; SSL → 465</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Encryption</label>
+            <select name="mail_use_tls" class="form-select">
+              <option value="tls"  {% if cfg.get('mail_use_tls','tls') == 'tls'  %}selected{% endif %}>
+                STARTTLS (recommended, port 587)
+              </option>
+              <option value="ssl"  {% if cfg.get('mail_use_tls') == 'ssl'  %}selected{% endif %}>
+                SSL/TLS (port 465)
+              </option>
+              <option value="none" {% if cfg.get('mail_use_tls') == 'none' %}selected{% endif %}>
+                None (not recommended)
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Username / Email</label>
+          <input type="email" name="mail_username" class="form-control"
+                 value="{{ cfg.get('mail_username','') }}">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Password / App Password</label>
+          <div class="pw-wrap">
+            <input type="password" name="mail_password" class="form-control"
+                   value="{{ cfg.get('mail_password','') }}">
+            <button type="button" class="pw-show-btn" onclick="pwToggle(this)">Show</button>
+          </div>
+          <div class="form-hint">
+            Gmail users: create an
+            <a href="https://support.google.com/accounts/answer/185833" target="_blank">App Password</a>
+            (requires 2-Step Verification to be enabled).
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Sender Display Name</label>
+            <input type="text" name="mail_sender_name" class="form-control"
+                   value="{{ cfg.get('mail_sender_name','Utility360') }}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">From Email Address</label>
+            <input type="email" name="mail_default_sender" class="form-control"
+                   value="{{ cfg.get('mail_default_sender','') }}">
+            <div class="form-hint">Leave blank to use the username above.</div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+          <i class="fa-solid fa-save"></i> Save Settings
+        </button>
+      </form>
+    </div>
+
+    <!-- Test email -->
+    <div class="card">
+      <div class="card-title mb-16"><i class="fa-solid fa-paper-plane"></i> Send Test Email</div>
+      <form method="POST" action="{{ url_for('admin.email_settings') }}">
+        {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+        <input type="hidden" name="action" value="test">
+        <div class="form-group">
+          <label class="form-label">Send test to</label>
+          <input type="email" name="test_email" class="form-control"
+                 value="{{ admin.get('email','') }}" required>
+        </div>
+        <button type="submit" class="btn btn-outline"
+                {% if not cfg.get('mail_server') %}disabled title="Save SMTP settings first"{% endif %}>
+          <i class="fa-solid fa-flask"></i> Send Test Email
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Status + Guide ── -->
+  <div>
+    <div class="card mb-24">
+      <div class="card-title mb-16">Current Status</div>
+      <dl class="detail-list">
+        <dt>SMTP Server</dt>
+        <dd>{{ cfg.get('mail_server') or '—' }}</dd>
+        <dt>Port</dt>
+        <dd>{{ cfg.get('mail_port', '—') }}</dd>
+        <dt>Encryption</dt>
+        <dd>{{ (cfg.get('mail_use_tls','tls') or 'tls').upper() }}</dd>
+        <dt>Username</dt>
+        <dd>{{ cfg.get('mail_username') or '—' }}</dd>
+        <dt>Status</dt>
+        <dd>
+          {% if cfg.get('mail_server') and cfg.get('mail_username') and cfg.get('mail_password') %}
+            <span class="badge badge-success">
+              <i class="fa-solid fa-circle-check"></i> Configured
+            </span>
+          {% else %}
+            <span class="badge badge-muted">
+              <i class="fa-solid fa-circle-xmark"></i> Not configured
+            </span>
+          {% endif %}
+        </dd>
+      </dl>
+    </div>
+
+    <div class="card mb-24">
+      <div class="card-title mb-16"><i class="fa-brands fa-google"></i> Gmail Quick-Start</div>
+      <ol style="font-size:.85rem;line-height:2;padding-left:1.25rem;color:var(--text-secondary);margin:0;">
+        <li>Enable <strong>2-Step Verification</strong> on your Google account</li>
+        <li>Go to <strong>Google Account → Security → App Passwords</strong></li>
+        <li>Select app <em>Mail</em>, generate and copy the 16-char code</li>
+        <li>Server: <code>smtp.gmail.com</code> &nbsp; Port: <code>587</code> &nbsp; Encryption: STARTTLS</li>
+        <li>Username: your full Gmail address &nbsp; Password: the 16-char code above</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <div class="card-title mb-16">What Gets Emailed</div>
+      <ul style="font-size:.85rem;line-height:2.2;padding-left:1.25rem;color:var(--text-secondary);margin:0;">
+        <li><i class="fa-solid fa-file-invoice" style="color:var(--p)"></i>&nbsp; New invoice notifications</li>
+        <li><i class="fa-solid fa-circle-check" style="color:var(--success)"></i>&nbsp; Payment confirmations</li>
+        <li><i class="fa-solid fa-clock" style="color:var(--warning)"></i>&nbsp; Payment reminders</li>
+        <li><i class="fa-solid fa-triangle-exclamation" style="color:var(--danger)"></i>&nbsp; Overdue notices</li>
+        <li><i class="fa-solid fa-bell" style="color:var(--info,#0ea5e9)"></i>&nbsp; Landlord notices to tenants</li>
+        <li><i class="fa-solid fa-key" style="color:var(--muted)"></i>&nbsp; Password reset links</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

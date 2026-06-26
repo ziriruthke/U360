@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+{% block title %}Tenants – Utility360{% endblock %}
+{% block page_title %}Tenants{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Tenants</div>
+    <div class="page-subtitle">{{ tenants|length }} tenant{{ 's' if tenants|length != 1 else '' }} registered</div>
+  </div>
+  <button class="btn btn-primary" data-modal="addTenantModal">
+    <i class="fa-solid fa-user-plus"></i> Add Tenant
+  </button>
+</div>
+
+<div class="search-bar">
+  <input type="text" class="form-control" id="tenantSearch" placeholder="Search tenants…"
+         oninput="filterTable('tenantSearch','tenantsTable')">
+</div>
+
+{% if tenants %}
+<div class="table-wrapper">
+  <table id="tenantsTable">
+    <thead>
+      <tr>
+        <th>Name</th><th>Email</th><th>Phone</th><th>Property</th>
+        <th>Unit</th><th>Rent (KES)</th><th>Status</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in tenants %}
+      <tr>
+        <td><strong>{{ t.get('full_name','—') }}</strong></td>
+        <td class="text-muted">{{ t.get('email','—') }}</td>
+        <td>{{ t.get('phone','—') }}</td>
+        <td>{{ t.get('property_name','—') }}</td>
+        <td>{{ t.get('unit_number','—') }}</td>
+        <td>{{ '{:,.2f}'.format(t.get('rent_amount',0)) }}</td>
+        <td>
+          <span class="badge {% if t.get('is_active') %}badge-success{% else %}badge-muted{% endif %}">
+            {{ 'Active' if t.get('is_active') else 'Inactive' }}
+          </span>
+        </td>
+        <td>
+          <div class="flex gap-8">
+            <button class="btn btn-outline btn-sm" data-modal="editModal-{{ t._id }}" title="Edit Tenant">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </button>
+            <button class="btn btn-success btn-sm" data-modal="payModal-{{ t._id }}" title="Record Payment">
+              <i class="fa-solid fa-money-bill-wave"></i>
+            </button>
+            <form method="POST" action="{{ url_for('admin.delete_tenant', tenant_id=t._id) }}">
+              {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+              <button type="submit" class="btn btn-danger btn-sm"
+                      data-confirm="Remove {{ t.get('full_name','this tenant') }}? This cannot be undone.">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ── Edit Details modals ── #}
+{% for t in tenants %}
+<div class="modal-overlay" id="editModal-{{ t._id }}">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa-solid fa-user-pen"></i> Edit Tenant – {{ t.get('full_name','') }}</span>
+      <button class="modal-close"><i class="fa-solid fa-times"></i></button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.update_tenant_details', tenant_id=t._id) }}">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input type="text" name="full_name" class="form-control"
+                   value="{{ t.get('full_name','') }}" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="tel" name="phone" class="form-control"
+                   value="{{ t.get('phone','') }}" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" class="form-control"
+                   value="{{ t.get('email','') }}" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Unit Number</label>
+            <input type="text" name="unit_number" class="form-control"
+                   value="{{ t.get('unit_number','') }}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Monthly Rent (KES)</label>
+          <input type="number" name="rent_amount" class="form-control"
+                 value="{{ t.get('rent_amount',0) }}" step="0.01" min="0" required>
+          <small class="text-muted">Updating this affects future rent invoices</small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-muted modal-close">Cancel</button>
+        <button type="submit" class="btn btn-primary">
+          <i class="fa-solid fa-save"></i> Save Changes
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+{# ── Payment modals (one per tenant) ── #}
+{% for t in tenants %}
+{% set t_invoices = tenant_invoices.get(t._id|string, []) %}
+<div class="modal-overlay" id="payModal-{{ t._id }}">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa-solid fa-money-bill-wave"></i> Record Payment — {{ t.get('full_name','') }}</span>
+      <button class="modal-close"><i class="fa-solid fa-times"></i></button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.record_payment_for_tenant', tenant_id=t._id) }}">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Invoice</label>
+          {% if t_invoices %}
+          <select name="invoice_id" class="form-select" required>
+            <option value="">Select outstanding invoice</option>
+            {% for inv in t_invoices %}
+            <option value="{{ inv._id }}">
+              {{ inv.get('invoice_number','—') }} — KES {{ '{:,.2f}'.format(inv.get('balance', inv.get('total_amount',0))) }} ({{ inv.get('status','').title() }})
+            </option>
+            {% endfor %}
+          </select>
+          {% else %}
+          <p class="text-muted" style="font-size:.875rem;margin:0;">
+            <i class="fa-solid fa-circle-check" style="color:var(--success)"></i>
+            No outstanding invoices — all paid up.
+          </p>
+          <input type="hidden" name="invoice_id" value="">
+          {% endif %}
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Amount (KES)</label>
+            <input type="number" name="amount" class="form-control"
+                   step="0.01" min="0.01"
+                   {% if not t_invoices %}disabled{% endif %} required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Method</label>
+            <select name="payment_method" class="form-select"
+                    id="payMethod-{{ t._id }}"
+                    onchange="toggleSimulate('{{ t._id }}', this.value)"
+                    {% if not t_invoices %}disabled{% endif %} required>
+              <option value="">Select method</option>
+              {% for m in pay_methods %}
+              <option value="{{ m.method_type }}">{{ m.method_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" id="simulateRow-{{ t._id }}" style="display:none;">
+          <label class="form-label" style="display:flex;align-items:center;gap:.5rem;cursor:pointer;">
+            <input type="checkbox" name="simulate" value="true" style="width:1rem;height:1rem;">
+            <span>Simulate M-Pesa STK Push <span class="badge badge-warning" style="font-size:.7rem;">sandbox</span></span>
+          </label>
+          <p class="text-muted" style="font-size:.8rem;margin:.3rem 0 0 1.5rem;">
+            Instantly marks payment as verified. For testing only.
+          </p>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Notes <span class="text-muted">(optional)</span></label>
+          <textarea name="payment_notes" class="form-control" rows="2"
+                    {% if not t_invoices %}disabled{% endif %}></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-muted modal-close">Cancel</button>
+        {% if t_invoices %}
+        <button type="submit" class="btn btn-success">
+          <i class="fa-solid fa-check"></i> Record Payment
+        </button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+{% else %}
+<div class="empty-state card">
+  <i class="fa-solid fa-users"></i>
+  <p>No tenants added yet.</p>
+  <button class="btn btn-primary btn-sm mt-8" data-modal="addTenantModal">Add First Tenant</button>
+</div>
+{% endif %}
+
+{# ── Add Tenant modal ── #}
+<div class="modal-overlay" id="addTenantModal">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa-solid fa-user-plus"></i> Add Tenant</span>
+      <button class="modal-close"><i class="fa-solid fa-times"></i></button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.add_tenant') }}">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input type="text" name="full_name" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="tel" name="phone" class="form-control" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Temporary Password</label>
+            <div class="pw-wrap">
+              <input type="password" name="password" class="form-control" required minlength="6">
+              <button type="button" class="pw-show-btn" onclick="pwToggle(this)">Show</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Property</label>
+            <select name="property_id" id="addTenantProperty" class="form-select" required
+                    onchange="loadAvailableUnits(this.value)">
+              <option value="">Select property</option>
+              {% for p in properties %}
+              <option value="{{ p._id }}">{{ p.get('property_name','') }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Unit</label>
+            <select name="unit_number" id="addTenantUnit" class="form-select" required disabled>
+              <option value="">Select a property first</option>
+            </select>
+            <div class="form-hint" id="addTenantUnitHint" style="display:none;">
+              Only vacant units with unassigned meters are shown.
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Monthly Rent (KES)</label>
+          <input type="number" name="rent_amount" class="form-control" step="0.01" min="0" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-muted modal-close">Cancel</button>
+        <button type="submit" class="btn btn-primary">
+          <i class="fa-solid fa-user-plus"></i> Add Tenant
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function toggleSimulate(tenantId, method) {
+  var row = document.getElementById('simulateRow-' + tenantId);
+  if (row) row.style.display = (method === 'mpesa') ? 'block' : 'none';
+}
+
+function loadAvailableUnits(propertyId) {
+  var unitSel  = document.getElementById('addTenantUnit');
+  var unitHint = document.getElementById('addTenantUnitHint');
+
+  unitSel.disabled = true;
+  unitSel.innerHTML = '<option value="">Loading…</option>';
+  if (unitHint) unitHint.style.display = 'none';
+
+  if (!propertyId) {
+    unitSel.innerHTML = '<option value="">Select a property first</option>';
+    return;
+  }
+
+  fetch('/api/available-units/' + propertyId)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      unitSel.innerHTML = '';
+      if (!data.success || !data.units || data.units.length === 0) {
+        unitSel.innerHTML = '<option value="">No vacant units available</option>';
+        unitSel.disabled = true;
+        return;
+      }
+      var placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Select unit';
+      unitSel.appendChild(placeholder);
+
+      data.units.forEach(function(u) {
+        var opt = document.createElement('option');
+        opt.value = u.unit_number;
+        var meters = u.meters.map(function(m) { return m.meter_type; }).join(', ');
+        opt.textContent = u.unit_number + '  (' + meters + ')';
+        unitSel.appendChild(opt);
+      });
+
+      unitSel.disabled = false;
+      if (unitHint) unitHint.style.display = 'block';
+    })
+    .catch(function() {
+      unitSel.innerHTML = '<option value="">Error loading units – try again</option>';
+      unitSel.disabled = true;
+    });
+}
+</script>
+{% endblock %}

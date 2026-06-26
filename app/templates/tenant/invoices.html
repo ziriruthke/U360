@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}My Invoices – Utility360{% endblock %}
+{% block page_title %}My Invoices{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">My Invoices</div>
+    <div class="page-subtitle">{{ invoices|length }} invoice{{ 's' if invoices|length != 1 else '' }}</div>
+  </div>
+</div>
+
+{% if invoices %}
+<div class="table-wrapper">
+  <table>
+    <thead>
+      <tr>
+        <th>Invoice #</th>
+        <th>Type</th>
+        <th>Amount (KES)</th>
+        <th>Balance (KES)</th>
+        <th>Due Date</th>
+        <th>Status</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for inv in invoices %}
+      {% set st = inv.get('status','') %}
+      <tr>
+        <td><code>{{ inv.get('invoice_number','—') }}</code></td>
+        <td>
+          {% if inv.get('invoice_type') == 'rent' %}
+            <span class="badge badge-purple">Rent</span>
+          {% elif inv.get('utility_type') %}
+            {% set ut = inv.get('utility_type','') %}
+            <span class="badge {% if ut == 'electricity' %}badge-warning{% elif ut == 'water' %}badge-info{% elif ut == 'gas' %}badge-danger{% else %}badge-info{% endif %}">
+              {{ ut.title() }}
+            </span>
+          {% else %}
+            <span class="badge badge-info">Utility</span>
+          {% endif %}
+        </td>
+        <td>{{ '{:,.2f}'.format(inv.get('total_amount',0)) }}</td>
+        <td {% if inv.get('balance',0) > 0 %}class="text-danger fw-bold"{% endif %}>
+          {{ '{:,.2f}'.format(inv.get('balance',0)) }}
+        </td>
+        <td class="text-muted">
+          {% if inv.get('due_date') %}
+            {{ inv.due_date.strftime('%d %b %Y') }}
+            {% if st != 'paid' %}
+              {% set days = (inv.due_date - now).days %}
+              {% if days < 0 %}<span class="badge badge-danger">{{ days|abs }}d overdue</span>
+              {% elif days <= 3 %}<span class="badge badge-warning">{{ days }}d left</span>{% endif %}
+            {% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          <span class="badge {% if st == 'paid' %}badge-success{% elif st == 'partial' %}badge-partial{% elif st == 'overdue' %}badge-danger{% else %}badge-warning{% endif %}">
+            {{ st.title() }}
+          </span>
+        </td>
+        <td>
+          <a href="{{ url_for('tenant.view_invoice', invoice_id=inv._id) }}" class="btn btn-muted btn-sm">
+            <i class="fa-solid fa-eye"></i> View
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state card">
+  <i class="fa-solid fa-file-invoice"></i>
+  <p>No invoices yet. Your admin will generate them monthly.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<style>
+body{font-family:Arial,sans-serif;background:#f5f7fa;margin:0;padding:0;color:#333}
+.wrap{max-width:600px;margin:20px auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+.hdr{background:#dc3545;padding:30px;text-align:center;color:#fff}
+.hdr h1{margin:0;font-size:24px}
+.body{padding:30px}
+.box{background:#f8f9fa;border-left:4px solid #dc3545;padding:20px;margin:20px 0;border-radius:4px}
+.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e9ecef}
+.row:last-child{border-bottom:none}
+.warn{background:#fff3cd;border:1px solid #ffc107;padding:15px;border-radius:5px;margin-top:15px;color:#856404;font-size:13px}
+.ftr{background:#f8f9fa;padding:15px;text-align:center;font-size:12px;color:#666}
+</style></head>
+<body>
+<div class="wrap">
+  <div class="hdr"><h1>🚨 PAYMENT OVERDUE</h1></div>
+  <div class="body">
+    <p>Dear {{ tenant_name }},</p>
+    <p><strong>Your payment is now {{ days_overdue }} day(s) overdue.</strong></p>
+    <div class="box">
+      <div class="row"><span><strong>Invoice</strong></span><span>{{ invoice_number }}</span></div>
+      <div class="row"><span><strong>Amount Due</strong></span><span style="color:#dc3545;font-weight:bold">KES {{ amount }}</span></div>
+      <div class="row"><span><strong>Days Overdue</strong></span><span style="color:#dc3545">{{ days_overdue }}</span></div>
+    </div>
+    <div class="warn">⚠️ Late fees may apply. Please contact us if you need to discuss payment arrangements.</div>
+  </div>
+  <div class="ftr"><p>© {{ now.strftime('%Y') }} Utility360. All rights reserved.</p></div>
+</div>
+</body></html>

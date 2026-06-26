@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Utility360 – Property Management{% endblock %}
+
+{% block full_content %}
+<div class="landing-hero">
+  <div>
+    <div class="hero-icon"><i class="fa-solid fa-bolt"></i></div>
+    <h1 class="hero-title">Welcome to <span>Utility360</span></h1>
+    <p class="hero-sub">Manage properties, tenants, meters, and billing — all in one place.</p>
+
+    <div class="hero-actions">
+      <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-lg">
+        <i class="fa-solid fa-right-to-bracket"></i> Sign In
+      </a>
+      <a href="{{ url_for('auth.register') }}" class="btn btn-outline btn-lg">
+        <i class="fa-solid fa-user-plus"></i> Create Account
+      </a>
+    </div>
+
+    <div class="hero-features">
+      <div class="hero-feature">
+        <div class="f-icon"><i class="fa-solid fa-building"></i></div>
+        <h4>Properties</h4>
+        <p>Manage multiple properties and units from a single dashboard.</p>
+      </div>
+      <div class="hero-feature">
+        <div class="f-icon"><i class="fa-solid fa-gauge"></i></div>
+        <h4>Meter Readings</h4>
+        <p>Track water, electricity, and gas usage per tenant.</p>
+      </div>
+      <div class="hero-feature">
+        <div class="f-icon"><i class="fa-solid fa-file-invoice"></i></div>
+        <h4>Auto Billing</h4>
+        <p>Generate utility and rent invoices automatically each month.</p>
+      </div>
+      <div class="hero-feature">
+        <div class="f-icon"><i class="fa-solid fa-credit-card"></i></div>
+        <h4>Payments</h4>
+        <p>Accept M-Pesa, bank transfer, cheque, and cash payments.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

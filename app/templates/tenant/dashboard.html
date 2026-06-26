@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – Utility360{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">My Dashboard</div>
+    <div class="page-subtitle">
+      Welcome, {{ tenant.get('full_name', '') }}
+      {% if property %}· {{ property.get('property_name','') }}, {{ tenant.get('unit_number','') }}{% endif %}
+    </div>
+  </div>
+  {% if unread_notices_count > 0 %}
+  <a href="{{ url_for('tenant.notices') }}" class="btn btn-outline">
+    <i class="fa-solid fa-bell"></i> {{ unread_notices_count }} unread notice{{ 's' if unread_notices_count != 1 else '' }}
+  </a>
+  {% endif %}
+</div>
+
+<!-- Stat Cards -->
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-icon purple"><i class="fa-solid fa-gauge"></i></div>
+    <div class="stat-label">My Meters</div>
+    <div class="stat-value">{{ stats.meters }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon orange"><i class="fa-solid fa-file-invoice"></i></div>
+    <div class="stat-label">Pending Invoices</div>
+    <div class="stat-value">{{ stats.pending_invoices }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon red"><i class="fa-solid fa-circle-exclamation"></i></div>
+    <div class="stat-label">Amount Due (KES)</div>
+    <div class="stat-value" class="stat-value--sm">{{ '{:,.2f}'.format(stats.pending_amount) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon green"><i class="fa-solid fa-wallet"></i></div>
+    <div class="stat-label">Credit Balance (KES)</div>
+    <div class="stat-value" class="stat-value--sm">{{ '{:,.2f}'.format(stats.credit_balance) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon blue"><i class="fa-solid fa-house"></i></div>
+    <div class="stat-label">Monthly Rent (KES)</div>
+    <div class="stat-value" class="stat-value--sm">{{ '{:,.2f}'.format(stats.rent_amount) }}</div>
+  </div>
+</div>
+
+<!-- Recent Invoices -->
+<div class="card">
+  <div class="card-header-row">
+    <div class="card-title">Recent Invoices</div>
+    <a href="{{ url_for('tenant.invoices') }}" class="btn btn-muted btn-sm">View All</a>
+  </div>
+
+  {% if invoices %}
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Invoice #</th>
+          <th>Type</th>
+          <th>Amount (KES)</th>
+          <th>Balance (KES)</th>
+          <th>Due Date</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        {% set st = inv.get('status','') %}
+        <tr>
+          <td><code>{{ inv.get('invoice_number','—') }}</code></td>
+          <td>
+            <span class="badge {% if inv.get('invoice_type') == 'rent' %}badge-purple{% else %}badge-info{% endif %}">
+              {{ inv.get('invoice_type','').title() }}
+            </span>
+          </td>
+          <td>{{ '{:,.2f}'.format(inv.get('total_amount',0)) }}</td>
+          <td {% if inv.get('balance',0) > 0 %}class="text-danger fw-bold"{% endif %}>
+            {{ '{:,.2f}'.format(inv.get('balance',0)) }}
+          </td>
+          <td class="text-muted">
+            {% if inv.get('due_date') %}{{ inv.due_date.strftime('%d %b %Y') }}{% else %}—{% endif %}
+          </td>
+          <td>
+            <span class="badge {% if st == 'paid' %}badge-success{% elif st == 'partial' %}badge-partial{% elif st == 'overdue' %}badge-danger{% else %}badge-warning{% endif %}">
+              {{ st.title() }}
+            </span>
+          </td>
+          <td>
+            <a href="{{ url_for('tenant.view_invoice', invoice_id=inv._id) }}" class="btn btn-muted btn-sm">
+              <i class="fa-solid fa-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state" >
+    <i class="fa-solid fa-file-invoice"></i>
+    <p>No invoices yet.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

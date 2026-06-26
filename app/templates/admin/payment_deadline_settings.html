@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Deadline Settings – Utility360{% endblock %}
+{% block page_title %}Payment Deadline Settings{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Payment Deadline Settings</div>
+    <div class="page-subtitle">Configure when utility invoices become due</div>
+  </div>
+</div>
+
+<div class="card" >
+  <form method="POST" action="{{ url_for('admin.configure_payment_deadline') }}">
+    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+    <div class="card-title mb-16">Utility Invoice Deadline</div>
+    <p class="text-muted fs-sm mb-16">Set how long after invoice generation a utility payment is due.</p>
+
+    <div class="form-row col3">
+      <div class="form-group">
+        <label class="form-label">Days</label>
+        <input type="number" name="utility_deadline_days" class="form-control"
+               value="{{ settings.get('utility_deadline_days', 0) }}" min="0" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Hours</label>
+        <input type="number" name="utility_deadline_hours" class="form-control"
+               value="{{ settings.get('utility_deadline_hours', 0) }}" min="0" max="23" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Minutes</label>
+        <input type="number" name="utility_deadline_minutes" class="form-control"
+               value="{{ settings.get('utility_deadline_minutes', 0) }}" min="0" max="59" required>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <div class="form-group">
+      <label class="form-label">Send Reminder (days before due)</label>
+      <input type="number" name="reminder_days" class="form-control"
+             value="{{ settings.get('reminder_days', 5) }}" min="1" required>
+      <div class="form-hint">Tenants will receive a reminder email this many days before the due date.</div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">
+      <i class="fa-solid fa-save"></i> Save Settings
+    </button>
+  </form>
+</div>
+{% endblock %}

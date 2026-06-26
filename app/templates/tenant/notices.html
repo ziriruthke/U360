@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Notices – Utility360{% endblock %}
+{% block page_title %}Notices{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Notices</div>
+    <div class="page-subtitle">{{ notifications|length }} notice{{ 's' if notifications|length != 1 else '' }}</div>
+  </div>
+</div>
+
+{% if notifications %}
+{% for n in notifications %}
+{% set priority = n.get('priority','normal') %}
+<div class="notice-card {{ priority }}" id="notice-{{ n._id }}"
+     class="notice-card {% if not n.get('is_read') %}notice-unread{% endif %}">
+  <div class="flex justify-between items-center">
+    <div class="flex items-center gap-8">
+      <span class="badge {% if priority == 'urgent' %}badge-danger{% elif priority == 'high' %}badge-partial{% elif priority == 'normal' %}badge-purple{% else %}badge-muted{% endif %}">
+        {{ priority.title() }}
+      </span>
+      {% if not n.get('is_read') %}
+      <span class="badge badge-purple">New</span>
+      {% endif %}
+    </div>
+    <div class="text-muted fs-sm">
+      {% if n.get('created_at') %}{{ n.created_at.strftime('%d %b %Y, %H:%M') }}{% endif %}
+    </div>
+  </div>
+  <div class="notice-title-row">{{ n.get('title','—') }}</div>
+  <p class="notice-message">{{ n.get('message','') }}</p>
+  {% if not n.get('is_read') %}
+  <button class="btn btn-muted btn-sm mt-8"
+          onclick="markRead('{{ n._id }}', this)">
+    <i class="fa-solid fa-check"></i> Mark as Read
+  </button>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<div class="empty-state card">
+  <i class="fa-solid fa-bell"></i>
+  <p>No notices yet.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function markRead(noticeId, btn) {
+  fetch(`/tenant/notices/${noticeId}/read`, { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      if (data.success) {
+        const card = document.getElementById('notice-' + noticeId);
+        card.style.background = '';
+        btn.remove();
+        const newBadge = card.querySelector('.badge-purple');
+        if (newBadge && newBadge.textContent.trim() === 'New') newBadge.remove();
+      }
+    });
+}
+</script>
+{% endblock %}

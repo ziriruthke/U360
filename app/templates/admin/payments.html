@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Payments – Utility360{% endblock %}
+{% block page_title %}Payments{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Payments</div>
+    <div class="page-subtitle">{{ payments|length }} payment{{ 's' if payments|length != 1 else '' }} recorded</div>
+  </div>
+</div>
+
+<div class="search-bar">
+  <input type="text" class="form-control" id="paySearch" placeholder="Search payments…"
+         oninput="filterTable('paySearch','paymentsTable')">
+</div>
+
+{% if payments %}
+<div class="table-wrapper">
+  <table id="paymentsTable">
+    <thead>
+      <tr>
+        <th>Invoice #</th>
+        <th>Tenant</th>
+        <th>Method</th>
+        <th>Amount (KES)</th>
+        <th>Date</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in payments %}
+      {% set pst = p.get('status','') %}
+      <tr>
+        <td><code>{{ p.get('invoice_number','—') }}</code></td>
+        <td>{{ p.get('tenant_name','—') }}</td>
+        <td>{{ p.get('payment_method_name', p.get('payment_method','—')) }}</td>
+        <td class="fw-bold">{{ '{:,.2f}'.format(p.get('amount',0)) }}</td>
+        <td class="text-muted">
+          {% if p.get('created_at') %}{{ p.created_at.strftime('%d %b %Y, %H:%M') }}{% else %}—{% endif %}
+        </td>
+        <td>
+          <span class="badge {% if pst == 'verified' %}badge-success{% elif pst == 'rejected' %}badge-danger{% else %}badge-warning{% endif %}">
+            {{ pst.title() }}
+          </span>
+        </td>
+        <td>
+          <div class="flex gap-8">
+            {% if pst == 'pending' %}
+            <form method="POST" action="{{ url_for('admin.verify_payment', payment_id=p._id) }}">
+    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+              <button type="submit" class="btn btn-success btn-sm"
+                      data-confirm="Verify this payment of KES {{ '{:,.2f}'.format(p.get('amount',0)) }}?">
+                <i class="fa-solid fa-check"></i> Verify
+              </button>
+            </form>
+            {% endif %}
+            {% if p.get('receipt_filename') %}
+            <a href="{{ url_for('admin.view_payment_receipt', payment_id=p._id) }}"
+               class="btn btn-muted btn-sm" target="_blank">
+              <i class="fa-solid fa-receipt"></i> Receipt
+            </a>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state card">
+  <i class="fa-solid fa-credit-card"></i>
+  <p>No payments recorded yet.</p>
+</div>
+{% endif %}
+{% endblock %}

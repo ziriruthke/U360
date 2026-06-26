@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}My Profile – Utility360{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">My Profile</div>
+    <div class="page-subtitle">View and update your account details</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div>
+    <div class="card mb-24">
+      <div class="card-title mb-16">Personal Information</div>
+      <form method="POST" action="{{ url_for('tenant.profile') }}">
+        {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" name="full_name" class="form-control"
+                 value="{{ tenant.get('full_name','') }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-control" value="{{ tenant.get('email','') }}" disabled>
+          <div class="form-hint">Contact your admin to change your email.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone Number</label>
+          <input type="tel" name="phone" class="form-control"
+                 value="{{ tenant.get('phone','') }}" required>
+        </div>
+        <button type="submit" class="btn btn-primary">
+          <i class="fa-solid fa-save"></i> Save Changes
+        </button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-title mb-16">Change Password</div>
+      <form method="POST" action="{{ url_for('tenant.change_password') }}">
+        {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+        <div class="form-group">
+          <label class="form-label">Current Password</label>
+          <div class="pw-wrap">
+            <input type="password" name="current_password" class="form-control" required>
+            <button type="button" class="pw-show-btn" onclick="pwToggle(this)">Show</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">New Password</label>
+          <div class="pw-wrap">
+            <input type="password" name="new_password" class="form-control" required minlength="6">
+            <button type="button" class="pw-show-btn" onclick="pwToggle(this)">Show</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm New Password</label>
+          <div class="pw-wrap">
+            <input type="password" name="confirm_password" class="form-control" required>
+            <button type="button" class="pw-show-btn" onclick="pwToggle(this)">Show</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-outline">
+          <i class="fa-solid fa-key"></i> Update Password
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title mb-16">Tenancy Details</div>
+    <dl class="detail-list">
+      <dt>Unit</dt>
+      <dd>{{ tenant.get('unit_number','—') }}</dd>
+      <dt>Monthly Rent</dt>
+      <dd class="value-xl">KES {{ '{:,.2f}'.format(tenant.get('rent_amount',0)) }}</dd>
+      <dt>Credit Balance</dt>
+      <dd class="value-xl text-purple">KES {{ '{:,.2f}'.format(tenant.get('credit_balance',0)) }}</dd>
+    </dl>
+  </div>
+</div>
+{% endblock %}

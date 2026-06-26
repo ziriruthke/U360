@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Readings – Utility360{% endblock %}
+{% block page_title %}Meter Readings{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Meter Readings</div>
+    <div class="page-subtitle">Every reading automatically generates or updates the tenant's invoice</div>
+  </div>
+  <button class="btn btn-primary" data-modal="addReadingModal">
+    <i class="fa-solid fa-plus"></i> Add Reading
+  </button>
+</div>
+
+{% if readings %}
+<div class="table-wrapper">
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Tenant</th>
+        <th>Meter #</th>
+        <th>Type</th>
+        <th>Previous</th>
+        <th>Current</th>
+        <th>Usage</th>
+        <th>Invoice</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in readings %}
+      {% set mtype   = r.get('meter_type','') %}
+      {% set istatus = r.get('invoice_status','unbilled') %}
+      <tr>
+        <td class="text-muted">
+          {% if r.get('reading_date') %}{{ r.reading_date.strftime('%d %b %Y') }}{% else %}—{% endif %}
+        </td>
+        <td>{{ r.get('tenant_name','—') }}</td>
+        <td><code>{{ r.get('meter_number','—') }}</code></td>
+        <td>
+          <span class="badge {% if mtype == 'electricity' %}badge-warning{% elif mtype == 'water' %}badge-info{% elif mtype == 'gas' %}badge-danger{% else %}badge-muted{% endif %}">
+            {{ mtype.title() }}
+          </span>
+        </td>
+        <td>{{ r.get('previous_reading', 0) }}</td>
+        <td>{{ r.get('current_reading', 0) }}</td>
+        <td><strong>{{ r.get('consumption', 0) }} units</strong></td>
+        <td>
+          {% if r.get('invoice_number') and r.get('invoice_doc_id') %}
+          <a href="{{ url_for('admin.invoice_detail', invoice_id=r.invoice_doc_id) }}"
+             style="font-size:.82rem; font-family:monospace;">
+            {{ r.invoice_number }}
+          </a>
+          {% elif r.get('invoice_number') %}
+          <code style="font-size:.82rem;">{{ r.invoice_number }}</code>
+          {% else %}
+          <span class="text-muted">—</span>
+          {% endif %}
+        </td>
+        <td>
+          <span class="badge
+            {% if istatus == 'paid' %}badge-success
+            {% elif istatus == 'partial' %}badge-partial
+            {% elif istatus == 'pending' %}badge-warning
+            {% elif istatus == 'unbilled' %}badge-muted
+            {% else %}badge-info{% endif %}">
+            {{ istatus.title() }}
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state card">
+  <i class="fa-solid fa-chart-line"></i>
+  <p>No readings recorded yet.</p>
+  <button class="btn btn-primary btn-sm mt-8" data-modal="addReadingModal">Add First Reading</button>
+</div>
+{% endif %}
+
+<!-- Add Reading Modal -->
+<div class="modal-overlay" id="addReadingModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title">Record Meter Reading</span>
+      <button class="modal-close"><i class="fa-solid fa-times"></i></button>
+    </div>
+    <form method="POST" action="{{ url_for('admin.add_reading') }}">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <div class="modal-body">
+        <div class="alert alert-info" style="font-size:.85rem; margin-bottom:1rem;">
+          <i class="fa-solid fa-bolt me-1"></i>
+          Saving a reading will <strong>automatically generate or update</strong> the tenant's utility invoice.
+        </div>
+        <div class="form-group">
+          <label class="form-label">Select Meter</label>
+          <select name="meter_id" class="form-select" required>
+            <option value="">Choose a meter…</option>
+            {% for m in meters %}
+            <option value="{{ m._id }}">
+              {{ m.get('meter_number','') }} – {{ m.get('meter_type','').title() }} – {{ m.get('unit_number','') }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Current Reading</label>
+          <input type="number" name="current_reading" class="form-control"
+                 placeholder="Enter current meter value" step="0.01" min="0" required>
+          <div class="form-hint">
+            Enter the number currently shown on the meter. Consumption = Current − Previous reading.
+            All unpaid readings are accumulated on one invoice per utility type.
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-muted modal-close">Cancel</button>
+        <button type="submit" class="btn btn-primary">
+          <i class="fa-solid fa-save"></i> Save & Generate Invoice
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
